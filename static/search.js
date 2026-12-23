@@ -1,4 +1,4 @@
-// 음식 검색: 한국어, 인도네시아어, 설명으로 찾는다. 띄어쓰기와 붙임표는 무시한다.
+// 음식 검색: 한국어, 인도네시아어, 지금 화면 언어의 설명으로 찾는다. 띄어쓰기와 붙임표는 무시한다.
 const field = document.querySelector("#food-search");
 if (field) {
   const list = document.querySelector("#food-results"), rows = [...list.querySelectorAll("li[data-key]")], none = list.querySelector(".none");

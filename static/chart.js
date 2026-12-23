@@ -1,14 +1,15 @@
 // 선 그래프: 가로 위치를 따라가는 안내선과 값 표를 함께 만든다.
+const TEXT = JSON.parse(document.body.dataset.text), LANG = document.documentElement.lang;  // 화면 언어의 말. app/i18n.py가 넣는다
 const NS = "http://www.w3.org/2000/svg";
 const svgEl = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent?.append(e); return e; };
 const el = (tag, text, parent) => { const e = document.createElement(tag); if (text != null) e.textContent = text; parent?.append(e); return e; };
 const color = i => `var(--s${i + 1})`;
 
 function draw(box) {
-  const { labels, series, unit, invert, marks = [] } = JSON.parse(box.dataset.chart);
+  const { labels, series, invert, marks = [] } = JSON.parse(box.dataset.chart);
   const values = series.flatMap(s => s.values).filter(v => v != null);
-  if (!values.length) { el("p", "표시할 값이 없습니다.", box); return; }
-  const show = v => v == null ? "-" : invert ? `${v}${unit}` : v.toFixed(1);
+  if (!values.length) { el("p", TEXT.empty, box); return; }
+  const show = v => v == null ? "-" : invert ? TEXT.rank.replace("{n}", v) : v.toLocaleString(LANG, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false });
   if (series.length > 1) {
     const legend = el("div", null, box); legend.className = "legend";
     series.forEach((s, i) => { const row = el("span", null, legend); const k = el("i", null, row); k.className = "key"; k.style.background = color(i); row.append(s.name); });
@@ -18,7 +19,7 @@ function draw(box) {
   const min = invert ? 1 : 0, max = invert ? Math.max(5, top) : Math.ceil(top / step) * step;
   const x = i => L + (W - L - R) * i / Math.max(1, labels.length - 1);
   const y = v => { const p = (v - min) / (max - min || 1); return T + (H - T - B) * (invert ? p : 1 - p); };
-  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, tabindex: 0, role: "img", "aria-label": `${series.map(s => s.name).join(", ")} 추이. 아래 표에 같은 값이 있습니다.` }, box);
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, tabindex: 0, role: "img", "aria-label": `${series.map(s => s.name).join(", ")} ${TEXT.chart}` }, box);
   const ticks = invert ? [1, Math.round((1 + max) / 2), max] : Array.from({ length: Math.round(max / step) + 1 }, (_, i) => i * step);
   ticks.forEach(t => { svgEl("line", { x1: L, x2: W - R, y1: y(t), y2: y(t), stroke: "var(--line)" }, svg); svgEl("text", { x: L - 8, y: y(t) + 4, "text-anchor": "end" }, svg).textContent = t; });
   const every = Math.ceil(labels.length / (W < 600 ? 3 : 7));
@@ -42,7 +43,7 @@ function draw(box) {
   const hover = i => {
     at = Math.min(labels.length - 1, Math.max(0, i));
     hair.setAttribute("x1", x(at)); hair.setAttribute("x2", x(at)); hair.setAttribute("visibility", "visible");
-    tip.replaceChildren(); el("div", `${labels[at]} 주`, tip);
+    tip.replaceChildren(); el("div", TEXT.of_week.replace("{d}", labels[at]), tip);
     series.forEach((s, n) => { const row = el("div", null, tip); const k = el("i", null, row); k.className = "key"; k.style.background = color(n); el("b", show(s.values[at]), row); row.append(` ${s.name}`); });
     tip.hidden = false;
     const px = x(at) / W * box.clientWidth;
@@ -53,10 +54,10 @@ function draw(box) {
   svg.addEventListener("pointerleave", leave); svg.addEventListener("blur", leave); svg.addEventListener("focus", () => hover(at));
   svg.addEventListener("keydown", e => { const m = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (m) { e.preventDefault(); hover(at + m); } });
 
-  const more = el("details", null, box); el("summary", "표로 보기", more);
+  const more = el("details", null, box); el("summary", TEXT.table, more);
   const wrap = el("div", null, more); wrap.className = "scroll";
   const table = el("table", null, wrap), head = el("tr", null, el("thead", null, table)), body = el("tbody", null, table);
-  el("th", "주", head); series.forEach(s => { el("th", s.name, head).className = "n"; });
+  el("th", TEXT.week, head); series.forEach(s => { el("th", s.name, head).className = "n"; });
   labels.map((d, i) => [d, i]).reverse().forEach(([d, i]) => { const tr = el("tr", null, body); el("td", d, tr); series.forEach(s => { el("td", show(s.values[i]), tr).className = "n"; }); });
 }
 document.querySelectorAll("[data-chart]").forEach(draw);
