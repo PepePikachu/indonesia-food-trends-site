@@ -5,7 +5,7 @@ const el = (tag, text, parent) => { const e = document.createElement(tag); if (t
 const color = i => `var(--s${i + 1})`;
 
 function draw(box) {
-  const { labels, series, unit, invert } = JSON.parse(box.dataset.chart);
+  const { labels, series, unit, invert, marks = [] } = JSON.parse(box.dataset.chart);
   const values = series.flatMap(s => s.values).filter(v => v != null);
   if (!values.length) { el("p", "표시할 값이 없습니다.", box); return; }
   const show = v => v == null ? "-" : invert ? `${v}${unit}` : v.toFixed(1);
@@ -13,7 +13,7 @@ function draw(box) {
     const legend = el("div", null, box); legend.className = "legend";
     series.forEach((s, i) => { const row = el("span", null, legend); const k = el("i", null, row); k.className = "key"; k.style.background = color(i); row.append(s.name); });
   }
-  const width = Math.max(320, box.clientWidth), W = width, H = 240, L = 44, R = 14, T = 10, B = 26;
+  const width = Math.max(320, box.clientWidth), W = width, H = 240, L = 44, R = 14, T = marks.length ? 30 : 10, B = 26;
   const top = Math.max(...values), step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000, 2000].find(s => top / s <= 4) || top / 4;
   const min = invert ? 1 : 0, max = invert ? Math.max(5, top) : Math.ceil(top / step) * step;
   const x = i => L + (W - L - R) * i / Math.max(1, labels.length - 1);
@@ -23,6 +23,14 @@ function draw(box) {
   ticks.forEach(t => { svgEl("line", { x1: L, x2: W - R, y1: y(t), y2: y(t), stroke: "var(--line)" }, svg); svgEl("text", { x: L - 8, y: y(t) + 4, "text-anchor": "end" }, svg).textContent = t; });
   const every = Math.ceil(labels.length / (W < 600 ? 3 : 7));
   labels.forEach((d, i) => { if (i % every === 0 && x(i) < W - 50) svgEl("text", { x: x(i), y: H - 6 }, svg).textContent = d.slice(2, 7); });
+  const spots = marks.map(m => ({ n: m.n, px: x(labels.indexOf(m.week)) })).filter((m, i) => labels.includes(marks[i].week));
+  let lastPx = -99, lift = 0;
+  spots.forEach(m => {
+    lift = m.px - lastPx < 20 ? 1 - lift : 0; lastPx = m.px;
+    svgEl("line", { x1: m.px, x2: m.px, y1: T, y2: H - B, stroke: "var(--muted)", "stroke-dasharray": "3 4", opacity: .7 }, svg);
+    svgEl("circle", { cx: m.px, cy: 10 + lift * 18, r: 9, class: "mark" }, svg);
+    svgEl("text", { x: m.px, y: 14 + lift * 18, "text-anchor": "middle", class: "mark-n" }, svg).textContent = m.n;
+  });
   series.forEach((s, n) => {
     let d = "", pen = false;
     s.values.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`; pen = true; });
